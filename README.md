@@ -2,7 +2,7 @@
 
 ![The robot walking to a target](docs/media/walk.gif)
 
-A simulated Unitree Go1 robot dog that walks to a target. C++ implementation of [Whole-Body Model-Predictive Control of Legged Robots with MuJoCo](https://arxiv.org/abs/2503.04613), with position tracking from [Contact-Aided Invariant Extended Kalman Filtering](https://arxiv.org/abs/1904.09251).
+A simulated Unitree Go1 robot dog that walks to a target. C++ implementation of [Whole-Body Model-Predictive Control of Legged Robots with MuJoCo](https://arxiv.org/abs/2503.04613).
 
 ## Method
 
@@ -18,7 +18,7 @@ flowchart LR
 
 - The planner plans the next 0.35 s of movement, about 150 times a second on a laptop.
 - The controller turns the latest plan into joint commands, 333 times a second.
-- Position tracking uses motion sensors, joint angles and foot contacts.
+- Position tracking uses a contact-aided invariant Kalman filter on motion sensors, joint angles and foot contacts.
 
 ## Build and run
 

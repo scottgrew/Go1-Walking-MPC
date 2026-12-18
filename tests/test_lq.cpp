@@ -11,7 +11,6 @@
 #include <catch2/catch_test_macros.hpp>
 #include <Eigen/Dense>
 
-#include "dynamics.hpp"
 #include "ilqr.hpp"
 #include "model.hpp"
 #include "task.hpp"

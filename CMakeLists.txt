@@ -32,7 +32,7 @@ include(${catch2_SOURCE_DIR}/extras/Catch.cmake)
 
 add_library(
   legged_core STATIC
-  src/backward.cpp src/control.cpp src/dynamics.cpp src/estimate.cpp src/ilqr.cpp src/inekf.cpp
+  src/backward.cpp src/control.cpp src/ilqr.cpp
   src/lanes.cpp src/model.cpp src/plant.cpp src/policy.cpp src/record.cpp
   src/run.cpp src/task.cpp)
 target_include_directories(legged_core PUBLIC src)

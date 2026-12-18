@@ -5,7 +5,6 @@
 #include <Eigen/Core>
 #include <mujoco/mujoco.h>
 
-#include "dynamics.hpp"
 #include "ilqr.hpp"
 #include "model.hpp"
 #include "task.hpp"

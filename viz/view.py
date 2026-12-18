@@ -24,7 +24,6 @@ FOOT_COLOUR = {
 }
 FEET = tuple(FOOT_COLOUR)
 COLOURS = np.array(list(FOOT_COLOUR.values()), dtype=np.uint8)
-ESTIMATE = (255, 140, 0)
 TRUTH = (225, 225, 235)
 FORCE = (255, 255, 120)
 GOAL = (80, 230, 120)
@@ -83,21 +82,6 @@ def log_meshes(model: mujoco.MjModel) -> None:
         )
 
 
-def trunk_box(model: mujoco.MjModel) -> tuple[np.ndarray, np.ndarray]:
-    """Centre and half sizes of the trunk meshes, in the trunk frame."""
-    points = []
-    for geom in visual_geoms(model):
-        if model.geom_bodyid[geom] == model.body("trunk").id:
-            rotation = np.zeros(9)
-            mujoco.mju_quat2Mat(rotation, model.geom_quat[geom])
-            vertices = mesh_triangles(model, geom).reshape(-1, 3)
-            turned = vertices @ rotation.reshape(3, 3).T
-            points.append(turned + model.geom_pos[geom])
-    corners = np.concatenate(points)
-    low, high = corners.min(axis=0), corners.max(axis=0)
-    return (low + high) / 2, (high - low) / 2
-
-
 def floor_lines(path: np.ndarray) -> np.ndarray:
     low = np.floor((path.min(axis=0) - FLOOR_MARGIN) / FLOOR_STEP)
     high = np.ceil((path.max(axis=0) + FLOOR_MARGIN) / FLOOR_STEP)
@@ -109,11 +93,9 @@ def floor_lines(path: np.ndarray) -> np.ndarray:
 
 def log_static(model: mujoco.MjModel, frames: np.ndarray) -> None:
     log_meshes(model)
-    centre, half = trunk_box(model)
     series = {
-        f"{plot}/{name}": rr.SeriesLines(names=name, colors=colour)
+        f"{plot}/trunk": rr.SeriesLines(names="trunk", colors=TRUTH)
         for plot in ("height", "drift")
-        for name, colour in (("true", TRUTH), ("estimated", ESTIMATE))
     } | {
         f"force/{foot}": rr.SeriesLines(names=foot, colors=colour)
         for foot, colour in FOOT_COLOUR.items()
@@ -126,13 +108,6 @@ def log_static(model: mujoco.MjModel, frames: np.ndarray) -> None:
         "world/goal": rr.Points3D(
             frames["goal"][:1], colors=GOAL, radii=0.03, labels="target"
         ),
-        "world/estimate": rr.Boxes3D(
-            centers=[centre],
-            half_sizes=[half],
-            colors=ESTIMATE,
-            radii=0.002,
-            fill_mode=rr.components.FillMode.MajorWireframe,
-        ),
     }
     for path, entity in (world | series).items():
         rr.log(path, entity, static=True)
@@ -143,15 +118,15 @@ def log_columns(path: str, times: np.ndarray, columns: object) -> None:
     rr.send_columns(path, indexes=[time], columns=columns)
 
 
-def log_base(name: str, times: np.ndarray, base: np.ndarray, start) -> None:
-    drift = np.linalg.norm(base[:, :2] - start, axis=1)
+def log_base(times: np.ndarray, base: np.ndarray) -> None:
+    drift = np.linalg.norm(base[:, :2] - base[0, :2], axis=1)
     for plot, metres in (("height", base[:, 2]), ("drift", drift)):
         columns = rr.Scalars.columns(scalars=100 * metres)
-        log_columns(f"{plot}/{name}", times, columns)
+        log_columns(f"{plot}/trunk", times, columns)
 
 
 def log_feet(feet: np.ndarray, frame: np.void, plan: list[np.ndarray]) -> None:
-    held = frame["contact"] == 1.0
+    held = frame["foot_force"] > 0.0
     up = FORCE_SCALE * frame["foot_force"][:, None] * [0.0, 0.0, 1.0]
     rr.set_time(TIMELINE, duration=frame["t"])
     rr.log(
@@ -188,14 +163,7 @@ def log_run(model: mujoco.MjModel, frames: np.ndarray) -> None:
     log_columns("world/trunk", times, ground)
     for foot, force in zip(FEET, frames["foot_force"].T, strict=True):
         log_columns(f"force/{foot}", times, rr.Scalars.columns(scalars=force))
-    log_base("true", times, qpos, qpos[0, :2])
-    known = np.isfinite(frames["base_estimate"]).all(axis=1)
-    base = frames["base_estimate"][known]
-    log_base("estimated", times[known], base, qpos[0, :2])
-    pose = rr.Transform3D.columns(
-        translation=base[:, :3], quaternion=np.roll(base[:, 3:], -1, axis=1)
-    )
-    log_columns("world/estimate", times[known], pose)
+    log_base(times, qpos)
 
 
 def blueprint() -> rrb.Blueprint:
@@ -203,7 +171,7 @@ def blueprint() -> rrb.Blueprint:
     robot = rrb.Spatial3DView(
         origin="/world/trunk",
         contents="/world/**",
-        name="true robot, estimated trunk (orange), planned foot paths",
+        name="robot and planned foot paths",
         eye_controls=rrb.EyeControls3D(
             position=[0.55, -0.85, 0.45],
             look_target=[0.0, 0.0, 0.17],

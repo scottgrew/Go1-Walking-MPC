@@ -24,20 +24,17 @@ TEST_CASE("recording a run does not change it and keeps its last pose",
   cfg.steps = 101;
   cfg.solve_every = 25;
   cfg.lanes = 8;
-  cfg.source = legged::StateSource::kEstimate;
-  cfg.noise_seed = 1;
   const auto plain = legged::lockstep_run(kMenagerie, cfg);
   cfg.record = &rec;
   const auto recorded = legged::lockstep_run(kMenagerie, cfg);
   CHECK(recorded.hash == plain.hash);
   REQUIRE(rec.frames.size() == 10);
-  // The run starts at tick 1000; its first recorded tick is 1010.
+  // The run starts at tick 0; its first recorded tick is 10.
   const legged::Frame& first = rec.frames.front();
   const legged::Frame& last = rec.frames.back();
-  CHECK(std::abs(first.t - 1.010) < 1e-9);
-  CHECK(std::abs(last.t - 1.100) < 1e-9);
+  CHECK(std::abs(first.t - 0.010) < 1e-9);
+  CHECK(std::abs(last.t - 0.100) < 1e-9);
   CHECK(std::abs(last.qpos.at(2) - recorded.truth.x[2]) < 1e-3);
-  CHECK(std::abs(last.base_estimate.at(2) - last.qpos.at(2)) < 0.01);
   CHECK(last.foot_force.at(0) > 10.0);
   CHECK(last.plan_t0 <= last.t);
   CHECK(last.t - last.plan_t0 < 0.03);

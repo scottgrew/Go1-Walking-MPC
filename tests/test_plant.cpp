@@ -211,13 +211,14 @@ void require_motor_readout(const legged::LowState& out, JointRefViews refs) {
   }
 }
 
-void require_framequat_matches(std::span<const double> ref_quat,
-                               const mjData& d) {
-  const auto sd = legged::mj_array(d.sensordata,
-                                   static_cast<int>(legged::kNsensordataPlant));
-  for (std::size_t i = 0; i < 4; ++i) {
-    const std::size_t adr = static_cast<std::size_t>(legged::kAdrFrameQuat) + i;
-    REQUIRE(sd[adr] == Catch::Approx(ref_quat[i]).margin(1e-12));
+// The base is the simulator's own time, free-joint pose and velocity.
+void require_base_readout(const legged::LowState& out, const mjData& d) {
+  REQUIRE(out.base.time == d.time);
+  for (std::size_t i = 0; i < out.base.pose.size(); ++i) {
+    REQUIRE(out.base.pose.at(i) == legged::mj_array(d.qpos, 7)[i]);
+  }
+  for (std::size_t i = 0; i < out.base.velocity.size(); ++i) {
+    REQUIRE(out.base.velocity.at(i) == legged::mj_array(d.qvel, 6)[i]);
   }
 }
 
@@ -232,28 +233,6 @@ void require_no_ground_contact(const legged::Plant& plant,
   }
 }
 
-void require_airborne_defaults(const legged::Plant& plant,
-                               const legged::LowState& out,
-                               std::span<const double> ref_quat,
-                               const mjData& d) {
-  require_framequat_matches(ref_quat, d);
-  for (const float q : out.imu.quaternion) {
-    REQUIRE(std::isnan(q));
-  }
-  require_no_ground_contact(plant, out);
-}
-
-void require_gyro_readout(legged::Plant& plant, const legged::LowCmd& cmd,
-                          legged::LowState& out, std::span<double> qvel) {
-  qvel[3] = 0.1;
-  qvel[4] = 0.2;
-  qvel[5] = 0.3;
-  legged::plant_step(plant, cmd, out);
-  REQUIRE(out.imu.gyroscope.at(0) == Catch::Approx(0.1F).margin(1e-6F));
-  REQUIRE(out.imu.gyroscope.at(1) == Catch::Approx(0.2F).margin(1e-6F));
-  REQUIRE(out.imu.gyroscope.at(2) == Catch::Approx(0.3F).margin(1e-6F));
-}
-
 void check_readout_at_height(const std::filesystem::path& menagerie) {
   auto plant = legged::plant_make(menagerie, kZeroPlantCfg);
   set_height_z(*plant.model, *plant.data, 5.0);
@@ -261,37 +240,20 @@ void check_readout_at_height(const std::filesystem::path& menagerie) {
   const auto qvel = legged::mj_array(plant.data->qvel, plant.model->nv);
   std::array<double, legged::kNu> ref_q{};
   std::array<double, legged::kNu> ref_dq{};
-  std::array<double, 4> ref_quat{};
   for (std::size_t i = 0; i < legged::kNu; ++i) {
     ref_q.at(i) = qpos[legged::kQposJoint0 + i];
     ref_dq.at(i) = qvel[legged::kQvelJoint0 + i];
-  }
-  for (std::size_t i = 0; i < 4; ++i) {
-    ref_quat.at(i) = qpos[3 + i];
   }
   const legged::LowCmd cmd = home_cmd(*plant.model);
   legged::LowState out{};
   legged::plant_step(plant, cmd, out);
   require_motor_readout(out, {.q = ref_q, .dq = ref_dq});
-  require_airborne_defaults(plant, out, ref_quat, *plant.data);
-  require_gyro_readout(plant, cmd, out, qvel);
-}
-
-void check_accelerometer_free_fall(const std::filesystem::path& menagerie,
-                                   legged::LowState& out) {
-  auto acc_plant = legged::plant_make(menagerie, kZeroPlantCfg);
-  reset_plant_home(acc_plant);
-  set_height_z(*acc_plant.model, *acc_plant.data, 5.0);
-  const legged::LowCmd free_cmd{};
-  legged::plant_step(acc_plant, free_cmd, out);
-  const double acc_norm =
-      std::sqrt(static_cast<double>(out.imu.accelerometer.at(0)) *
-                    static_cast<double>(out.imu.accelerometer.at(0)) +
-                static_cast<double>(out.imu.accelerometer.at(1)) *
-                    static_cast<double>(out.imu.accelerometer.at(1)) +
-                static_cast<double>(out.imu.accelerometer.at(2)) *
-                    static_cast<double>(out.imu.accelerometer.at(2)));
-  REQUIRE(acc_norm < 1e-9);
+  require_no_ground_contact(plant, out);
+  require_base_readout(out, *plant.data);
+  qvel[3] = 0.1;
+  legged::plant_step(plant, cmd, out);
+  require_base_readout(out, *plant.data);
+  REQUIRE(out.base.velocity.at(3) != 0.0);
 }
 
 void check_standing_contact(const std::filesystem::path& menagerie,
@@ -358,7 +320,6 @@ TEST_CASE("plant readout sensors and contact", "[plant]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
   check_readout_at_height(menagerie);
   legged::LowState out{};
-  check_accelerometer_free_fall(menagerie, out);
   check_standing_contact(menagerie, out);
 }
 

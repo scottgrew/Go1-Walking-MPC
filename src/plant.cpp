@@ -6,8 +6,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <iterator>
-#include <limits>
-#include <random>
 
 #include <Eigen/Core>
 #include <mujoco/mujoco.h>
@@ -58,55 +56,21 @@ Plant plant_make(const std::filesystem::path& menagerie_dir,
   return plant;
 }
 
-void plant_set_noise(Plant& plant, const ImuNoise& imu, PlantNoiseInit init) {
-  plant.noise.imu = imu;
-  plant.noise.encoder_quantum = init.encoder_quantum;
-  plant.noise.rng.emplace(init.seed);
-  std::normal_distribution<double> unit(0.0, 1.0);
-  for (std::size_t j = 0; j < 3; ++j) {
-    plant.noise.gyro_bias.at(j) = imu.gyro_offset * unit(*plant.noise.rng);
-    plant.noise.accel_bias.at(j) = imu.accel_offset * unit(*plant.noise.rng);
-  }
-}
-
-void plant_read(Plant& plant, LowState& out) {
-  SensorNoise& noise = plant.noise;
-  const auto sd = mj_array(plant.data->sensordata, mj_count(kNsensordataPlant));
-  std::normal_distribution<double> unit(0.0, 1.0);
-  struct Error {
-    double bias;
-    double density;
-  };
-  const auto imu_read = [&](std::size_t adr, const Error& e) {
-    const double error =
-        noise.rng ? e.bias + e.density / std::sqrt(kPlantDt) * unit(*noise.rng)
-                  : 0.0;
-    return static_cast<float>(sd[adr] + error);
-  };
-  out.imu.quaternion.fill(std::numeric_limits<float>::quiet_NaN());
-  for (std::size_t j = 0; j < 3; ++j) {
-    out.imu.gyroscope.at(j) = imu_read(
-        kAdrGyro + j,
-        {.bias = noise.gyro_bias.at(j), .density = noise.imu.gyro_density});
-    out.imu.accelerometer.at(j) = imu_read(
-        kAdrAccel + j,
-        {.bias = noise.accel_bias.at(j), .density = noise.imu.accel_density});
-  }
-  const bool quantized = noise.rng && noise.encoder_quantum > 0.0;
+void plant_read(const Plant& plant, LowState& out) {
+  const mjData& d = *plant.data;
+  const auto sd = mj_array(d.sensordata, mj_count(kNsensordataPlant));
+  out.base.time = d.time;
+  view<7>(out.base.pose.data()) = view<kNq>(d.qpos).head<7>();
+  view<6>(out.base.velocity.data()) = view<kNv>(d.qvel).head<6>();
   for (std::size_t i = 0; i < kNu; ++i) {
-    const double q = sd[kAdrJointPos + i];
-    out.motor.at(i) = {.q = static_cast<float>(
-                           quantized ? noise.encoder_quantum *
-                                           std::round(q / noise.encoder_quantum)
-                                     : q),
+    out.motor.at(i) = {.q = static_cast<float>(sd[kAdrJointPos + i]),
                        .dq = static_cast<float>(sd[kAdrJointVel + i]),
                        .tau_est = static_cast<float>(sd[kAdrTorque + i])};
   }
   std::ranges::transform(sd.subspan(kAdrTouch, out.foot_force.size()),
                          out.foot_force.begin(),
                          [](double f) { return static_cast<float>(f); });
-  out.tick =
-      static_cast<std::uint32_t>(std::lround(plant.data->time / kPlantDt));
+  out.tick = static_cast<std::uint32_t>(std::lround(d.time / kPlantDt));
 }
 
 void plant_step(Plant& plant, const LowCmd& cmd, LowState& out) {
@@ -119,7 +83,7 @@ void plant_step(Plant& plant, const LowCmd& cmd, LowState& out) {
 Truth plant_truth(const Plant& plant) {
   const mjData& d = *plant.data;
   Truth out{.time = d.time, .x = read_state(d), .contact = {}};
-  std::ranges::transform(view<4>(std::next(d.sensordata, kAdrTouch)),
+  std::ranges::transform(view<kFeet>(std::next(d.sensordata, kAdrTouch)),
                          out.contact.begin(),
                          [](double force) { return force > 0.0; });
   return out;

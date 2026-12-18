@@ -3,7 +3,6 @@
 #include <charconv>
 #include <cmath>
 #include <cstddef>
-#include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <iostream>
@@ -25,7 +24,6 @@ struct Options {
   legged::RunConfig run;
   bool realtime = false;
   std::string_view task = "stand";
-  std::string_view source = "estimate";
   std::array<double, 3> goal{};
   std::string_view record;  // empty: no recording
 
@@ -35,7 +33,7 @@ struct Options {
   }
 };
 
-using Target = std::variant<int*, double*, std::uint64_t*, std::string_view*>;
+using Target = std::variant<int*, double*, std::string_view*>;
 
 bool assign(std::string_view text, const Target& target) {
   return std::visit(
@@ -55,7 +53,7 @@ bool assign(std::string_view text, const Target& target) {
 
 // False on an unknown flag, or a flag whose value is missing or malformed.
 bool parse(std::span<char*> args, Options& o) {
-  const std::array<std::pair<std::string_view, Target>, 11> flags{{
+  const std::array<std::pair<std::string_view, Target>, 9> flags{{
       {"--task", &o.task},
       {"--steps", &o.run.steps},
       {"--lanes", &o.run.lanes},
@@ -64,8 +62,6 @@ bool parse(std::span<char*> args, Options& o) {
       {"--goal-y", &o.goal[1]},
       {"--deriv-skip", &o.run.deriv_skip},
       {"--plan-delay", &o.run.plan_delay},
-      {"--source", &o.source},
-      {"--noise-seed", &o.run.noise_seed},
       {"--record", &o.record},
   }};
   for (std::size_t i = 1; i < args.size(); ++i) {
@@ -97,12 +93,6 @@ std::string_view check(const Options& o) {
   if ((o.task == "walk") != (goal[0] != 0 || goal[1] != 0)) {
     return "walk, and only walk, takes --goal-x or --goal-y";
   }
-  if (o.source != "truth" && o.source != "estimate") {
-    return "source is truth or estimate";
-  }
-  if (o.realtime && o.source != "estimate") {
-    return "--realtime runs on the estimate only";
-  }
   return {};
 }
 
@@ -112,8 +102,6 @@ void run(Options o) {
   o.run.record = o.record.empty() ? nullptr : &recording;
   o.run.task = o.task == "stand" ? legged::TaskParams{} : legged::kTrotInPlace;
   o.run.task.goal = o.goal;
-  o.run.source = o.source == "truth" ? legged::StateSource::kTruth
-                                     : legged::StateSource::kEstimate;
   const auto r = o.realtime ? legged::realtime_run(menagerie, o.run)
                             : legged::lockstep_run(menagerie, o.run);
   if (!o.realtime) {
@@ -140,8 +128,7 @@ int main(int argc, char** argv) {
     if (!parse(std::span<char*>(argv, static_cast<std::size_t>(argc)), o)) {
       std::cerr << "legged --task stand|trot|walk --steps N --lanes N "
                    "--solve-every N --goal-x M --goal-y M --deriv-skip N "
-                   "--plan-delay N --source truth|estimate --noise-seed N "
-                   "[--record FILE.npy] [--realtime]\n";
+                   "--plan-delay N [--record FILE.npy] [--realtime]\n";
       return 2;
     }
     if (const std::string_view why = check(o); !why.empty()) {

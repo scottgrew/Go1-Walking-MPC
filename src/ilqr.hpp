@@ -4,7 +4,6 @@
 #include <memory>
 #include <span>
 
-#include "dynamics.hpp"
 #include "lanes.hpp"
 #include "model.hpp"
 #include "policy.hpp"
@@ -15,7 +14,7 @@ namespace legged {
 
 struct TrajectoryKnot {
   State x;
-  Accel warm;  // the solved acceleration, where its contact solve next starts
+  Accel warm;  // the acceleration its contact solve started from
   Ctrl u;      // the terminal knot's is unused
   Residual r;
 };
@@ -27,6 +26,8 @@ struct Trajectory {
   double cost{};
 };
 
+// Derivative of one knot, (next state, residual) by (state, control).
+using KnotJacobian = Mat<kNx + kNr, kNx + kNu>;
 using Derivatives = Knots<KnotJacobian>;
 
 struct Gain {
@@ -84,6 +85,9 @@ struct SolveStats {
   bool backward_failed;
 };
 
+// Sets MuJoCo's sensor callback to the task residual. The callback is one
+// process-wide pointer that every step of a model with a user sensor reads, so
+// call this before any planner thread starts.
 std::unique_ptr<Solver> solver_make(const mjModel& model);
 void rollout(const mjModel& m, mjData& d, const TaskParams& task,
              const State& x0, double t0, const Trajectory& ref,

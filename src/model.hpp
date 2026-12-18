@@ -6,7 +6,6 @@
 #include <filesystem>
 #include <iterator>
 #include <memory>
-#include <numbers>
 #include <span>
 #include <type_traits>
 #include <utility>  // IWYU pragma: keep
@@ -61,41 +60,17 @@ struct PlantConfig {
   std::array<double, 3> payload_offset;
 };
 
-// Body IMU noise. The Go1 IMU part is not published; stand-in Bosch BMI088,
-// datasheet BST-BMI088-DS001-13 rev 1.3: gyro noise density 0.014
-// deg/s/sqrt(Hz), accel noise density 190 ug/sqrt(Hz) (Z, the larger axis),
-// typical offsets 1 deg/s and 20 mg. The datasheet gives no bias instability:
-// offsets are constant over a run.
-struct ImuNoise {
-  double gyro_density;   // rad/s/sqrt(Hz)
-  double accel_density;  // m/s^2/sqrt(Hz)
-  double gyro_offset;    // rad/s, standard deviation of the per-run bias
-  double accel_offset;   // m/s^2, standard deviation of the per-run bias
-};
-inline constexpr double kStandardGravity = 9.80665;  // m/s^2 per g.
-inline constexpr ImuNoise kGo1Imu{
-    .gyro_density = 0.014 * std::numbers::pi / 180.0,
-    .accel_density = 190e-6 * kStandardGravity,
-    .gyro_offset = 1.0 * std::numbers::pi / 180.0,
-    .accel_offset = 20e-3 * kStandardGravity};
-// Joint angle step: Unitree GO-M8010-6 motor page, 15-bit rotor encoder and
-// a 1:6.33 reduction.
-inline constexpr double kEncoderQuantum =
-    2.0 * std::numbers::pi / (32768.0 * 6.33);
-
+inline constexpr std::size_t kFeet = 4;
 // Foot sites FR, FL, RR, RL of the planning model (go1.xml, sphere radius
 // 0.023 at the end of each calf); leg i owns dofs 6 + 3i .. 8 + 3i.
-inline constexpr std::array<int, 4> kFootSites = {2, 3, 4, 5};
+inline constexpr std::array<int, kFeet> kFootSites = {2, 3, 4, 5};
 
 // Sensordata of the plant model, in the order model.cpp adds the sensors.
-inline constexpr std::size_t kAdrGyro = 0;
-inline constexpr std::size_t kAdrAccel = 3;
-inline constexpr std::size_t kAdrFrameQuat = 6;
-inline constexpr std::size_t kAdrJointPos = 10;
-inline constexpr std::size_t kAdrJointVel = 22;
-inline constexpr std::size_t kAdrTorque = 34;
-inline constexpr std::size_t kAdrTouch = 46;
-inline constexpr std::size_t kNsensordataPlant = 50;
+inline constexpr std::size_t kAdrJointPos = 0;
+inline constexpr std::size_t kAdrJointVel = 12;
+inline constexpr std::size_t kAdrTorque = 24;
+inline constexpr std::size_t kAdrTouch = 36;
+inline constexpr std::size_t kNsensordataPlant = 40;
 inline constexpr std::size_t kQposJoint0 = 7;
 inline constexpr std::size_t kQvelJoint0 = 6;
 inline constexpr std::array<double, 3> kTorqueLimit = {23.7, 23.7, 35.55};

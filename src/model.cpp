@@ -193,10 +193,6 @@ ModelPtr load_plant_model(const std::filesystem::path& menagerie_dir,
   }
   const SpecPtr spec = parse_scene(menagerie_dir, kPlantDt);
   each_element(*spec, mjOBJ_ACTUATOR, motor_from_servo);
-  for (const mjtSensor type :
-       {mjSENS_GYRO, mjSENS_ACCELEROMETER, mjSENS_FRAMEQUAT}) {
-    add_sensor(*spec, type, mjOBJ_SITE, "imu");
-  }
   for (const mjtSensor type : {mjSENS_JOINTPOS, mjSENS_JOINTVEL}) {
     each_element(*spec, mjOBJ_ACTUATOR, [&](mjsElement* el) {
       add_sensor(*spec, type, mjOBJ_JOINT,

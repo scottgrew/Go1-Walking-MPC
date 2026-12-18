@@ -9,7 +9,7 @@ RECORDING ?= data/walk.npy
 
 help:
 	@echo "make setup  fetch the robot model and libraries, configure the build"
-	@echo "make build  compile the controller, the estimator and the tests"
+	@echo "make build  compile the controller and the tests"
 	@echo "make test   build, then run the tests"
 	@echo "make view   record a 4 m realtime walk and open it in Rerun"
 	@echo "make clean  remove compiled objects, keep fetched libraries"
@@ -38,7 +38,7 @@ viz/.venv:
 
 view: build viz/.venv
 	$(BUILD)/legged --task walk --goal-x 4 --realtime --steps 12000 --lanes 6 \
-	  --noise-seed 1 --record $(RECORDING)
+	  --record $(RECORDING)
 	viz/.venv/bin/python viz/view.py $(RECORDING)
 
 clean:

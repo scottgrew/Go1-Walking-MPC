@@ -14,8 +14,6 @@
 #include <string>
 #include <type_traits>
 
-#include "control.hpp"
-#include "estimate.hpp"
 #include "model.hpp"
 #include "msg.hpp"
 #include "plant.hpp"
@@ -28,7 +26,7 @@ namespace legged {
 namespace {
 
 constexpr std::size_t kFrameDoubles =
-    1 + kNq + kFeet + 7 + kFeet + 1 + (kKnots + 1) * kNq + 3;
+    1 + kNq + kFeet + 1 + (kKnots + 1) * kNq + 3;
 static_assert(std::is_trivially_copyable_v<Frame> &&
               sizeof(Frame) == kFrameDoubles * sizeof(double));
 
@@ -46,14 +44,13 @@ std::string npy_field(const std::string& name, std::size_t n) {
 
 // Version 1.0 header: magic, length, dictionary, padded to 64 bytes.
 std::string npy_header(std::size_t frames) {
-  std::string dict =
-      "{'descr': [('t', '<f8'), " + npy_field("qpos", kNq) +
-      npy_field("foot_force", kFeet) + npy_field("base_estimate", 7) +
-      npy_field("contact", kFeet) + "('plan_t0', '<f8'), " +
-      "('plan_qpos', '<f8', (" + std::to_string(kKnots + 1) + ", " +
-      std::to_string(kNq) + ")), " + npy_field("goal", 3) +
-      "], 'fortran_order': False, 'shape': (" + std::to_string(frames) +
-      ",), }";
+  std::string dict = "{'descr': [('t', '<f8'), " + npy_field("qpos", kNq) +
+                     npy_field("foot_force", kFeet) + "('plan_t0', '<f8'), " +
+                     "('plan_qpos', '<f8', (" + std::to_string(kKnots + 1) +
+                     ", " + std::to_string(kNq) + ")), " +
+                     npy_field("goal", 3) +
+                     "], 'fortran_order': False, 'shape': (" +
+                     std::to_string(frames) + ",), }";
   constexpr std::size_t kPrefix = 10;
   constexpr std::size_t kAlign = 64;
   while ((kPrefix + dict.size() + 1) % kAlign != 0) {
@@ -88,15 +85,9 @@ void record_truth(Recording& rec, const Plant& plant, const LowState& sensed) {
   std::ranges::copy(sensed.foot_force, frame->foot_force.begin());
 }
 
-void record_onboard(Recording& rec, std::uint32_t tick, const Control& control,
-                    const Plan* plan) {
+void record_plan(Recording& rec, std::uint32_t tick, const Plan* plan) {
   Frame* frame = frame_at(rec, tick);
-  if (frame == nullptr) {
-    return;
-  }
-  view<7>(frame->base_estimate.data()) = control.estimate.x.head<7>();
-  std::ranges::copy(control.filter.contact, frame->contact.begin());
-  if (plan == nullptr) {
+  if (frame == nullptr || plan == nullptr) {
     return;
   }
   frame->plan_t0 = plan->t0;

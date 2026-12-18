@@ -1,7 +1,6 @@
 #pragma once
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <type_traits>
 
@@ -28,29 +27,32 @@ struct MotorState {
   float tau_est;
 };
 
-struct Imu {
-  std::array<float, 4> quaternion;
-  std::array<float, 3> gyroscope;
-  std::array<float, 3> accelerometer;
+// The trunk as motion capture would report it, here the simulator's own: its
+// time in s, position and quaternion (w, x, y, z) in the world, then linear
+// velocity in the world and angular velocity in the trunk frame.
+struct Base {
+  double time;
+  std::array<double, 7> pose;
+  std::array<double, 6> velocity;
 };
 
 struct LowState {
   std::uint32_t tick;
-  Imu imu;
+  Base base;
   std::array<MotorState, kNu> motor;
-  std::array<float, 4> foot_force;
+  std::array<float, kFeet> foot_force;
 };
 
-struct JointReadings {
-  Ctrl q;
-  Ctrl dq;
-};
-
-inline JointReadings joint_readings(const LowState& low) {
-  JointReadings out;
-  for (int i = 0; const MotorState& motor : low.motor) {
-    out.q[i] = static_cast<double>(motor.q);
-    out.dq[i++] = static_cast<double>(motor.dq);
+// The sample as a planner state: the captured trunk with the sensed motors.
+inline TimedState sensed_state(const LowState& low) {
+  TimedState out{.time = low.base.time, .x = State::Zero()};
+  out.x.head<7>() = view<7>(low.base.pose.data());
+  out.x.segment<6>(kNq) = view<6>(low.base.velocity.data());
+  auto q = out.x.segment<kNu>(kQposJoint0);
+  auto dq = out.x.tail<kNu>();
+  for (Eigen::Index i = 0; const MotorState& motor : low.motor) {
+    q[i] = static_cast<double>(motor.q);
+    dq[i++] = static_cast<double>(motor.dq);
   }
   return out;
 }

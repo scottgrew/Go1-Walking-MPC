@@ -13,7 +13,6 @@
 #include <Eigen/Core>
 #include <mujoco/mujoco.h>
 
-#include "dynamics.hpp"
 #include "lanes.hpp"
 #include "model.hpp"
 #include "policy.hpp"
@@ -32,6 +31,23 @@ void reset_to(const mjModel& m, mjData& d, const TaskParams& task,
   mj_resetData(&m, &d);
   task_write(task, d);
   mj_setState(&m, &d, x.data(), mjSTATE_PHYSICS);
+}
+
+// MuJoCo's forward differences of one step from d's state and control; at the
+// terminal knot only the residual by the state. Centred differences fail once
+// a foot is in contact.
+void linearize(const mjModel& m, mjData& d, bool terminal, KnotJacobian& out) {
+  Mat<kNx, kNx> A;
+  Mat<kNx, kNu> B;
+  Mat<kNsensordataPlan, kNx> C;
+  Mat<kNsensordataPlan, kNu> D;
+  if (terminal) {
+    mjd_transitionFD(&m, &d, kFdEps, 0, nullptr, nullptr, C.data(), nullptr);
+    out.bottomLeftCorner<kNr, kNx>() = C.topRows<kNr>();
+    return;
+  }
+  mjd_transitionFD(&m, &d, kFdEps, 0, A.data(), B.data(), C.data(), D.data());
+  out << A, B, C.topRows<kNr>(), D.topRows<kNr>();
 }
 
 // Differenced knots: every skip-th control knot from 0, the last control knot
@@ -85,18 +101,13 @@ BackwardResult damped_backward(Solver& s) {
   return result;
 }
 
-// The plan, and the nearest accelerations of its trajectory, resampled on the
-// knots of a solve at t0.
+// The plan resampled on the knots of a solve at t0.
 void shift(Solver& s, double t0) {
   s.warm.t0 = t0;
-  const double moved = std::round((t0 - s.plan.t0) / kPlanDt);
-  const auto from =
-      static_cast<std::size_t>(std::min(moved, static_cast<double>(kKnots)));
   for (std::size_t k = 0; k <= kKnots; ++k) {
     const PolicyKnot p = policy_at(*s.model, s.plan, knot_time(t0, k));
     s.warm.knot.at(k).x = p.x;
     s.warm.knot.at(k).u = p.u;
-    s.warm.knot.at(k).warm = s.nominal.knot.at(std::min(from + k, kKnots)).warm;
     s.warm_gains.at(k).K = p.K;
   }
 }
@@ -125,6 +136,7 @@ std::size_t best_rollout(Solver& s, Lanes& lanes, const State& x0, double t0,
 }  // namespace
 
 std::unique_ptr<Solver> solver_make(const mjModel& model) {
+  mjcb_sensor = task_residuals;
   auto s = std::make_unique<Solver>();
   s->model = &model;
   for (std::size_t i = 0; i < kLanes; ++i) {
@@ -163,14 +175,18 @@ void rollout(const mjModel& m, mjData& d, const TaskParams& task,
                  scale.feedback * (gain.K * state_diff(m, to.x, from.x)));
       view<kNu>(d.ctrl) = to.u;
     }
-    view<kNv>(d.qacc_warmstart) = from.warm;
-    forward(m, d);
-    to.warm = view<kNv>(d.qacc);
+    // Each contact solve starts from the acceleration the step before it
+    // left, the first from zero, as MJPC's rollouts do. The step's forward
+    // pass leaves the residual of knot k in d; the terminal knot is not
+    // stepped.
+    to.warm = view<kNv>(d.qacc_warmstart);
+    if (k < kKnots) {
+      mj_step(&m, &d);
+    } else {
+      mj_forward(&m, &d);
+    }
     to.r = view<kNr>(d.sensordata);
     out.cost += cost_value(to.r, task.gait) / static_cast<double>(kKnots + 1);
-    if (k < kKnots) {
-      mj_Euler(&m, &d);
-    }
   }
 }
 

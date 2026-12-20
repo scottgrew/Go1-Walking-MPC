@@ -14,18 +14,6 @@
 #include "model.hpp"
 #include "task.hpp"
 
-using legged::kNr;
-using legged::kNsensordataPlant;
-using legged::kNu;
-using legged::kPlantDt;
-using legged::kTorqueLimit;
-using legged::load_planning_model;
-using legged::load_plant_model;
-using legged::mj_array;
-using legged::Norm;
-using legged::PlantConfig;
-using legged::Term;
-
 namespace {
 
 constexpr PlantConfig kZeroPlantCfg{.payload_kg = 0.0,
@@ -72,7 +60,7 @@ TEST_CASE("planning model contract", "[model]") {
   if (!std::filesystem::is_directory(menagerie)) {
     FAIL_CHECK("menagerie missing: " << menagerie);
   }
-  const legged::ModelPtr m = load_planning_model(menagerie);
+  const ModelPtr m = load_planning_model(menagerie);
   REQUIRE(m != nullptr);
 }
 
@@ -105,10 +93,10 @@ TEST_CASE("plant model contract", "[model][plant]") {
   if (!std::filesystem::is_directory(menagerie)) {
     FAIL("menagerie missing: " << menagerie);
   }
-  const legged::ModelPtr m0 = load_plant_model(menagerie, kZeroPlantCfg);
+  const ModelPtr m0 = load_plant_model(menagerie, kZeroPlantCfg);
   REQUIRE(m0 != nullptr);
   check_zero_plant_basics(*m0);
-  const legged::ModelPtr m2 = load_plant_model(menagerie, kPayloadPlantCfg);
+  const ModelPtr m2 = load_plant_model(menagerie, kPayloadPlantCfg);
   REQUIRE(m2 != nullptr);
   check_payload_body(*m0, *m2);
   check_payload_actuators(*m2);

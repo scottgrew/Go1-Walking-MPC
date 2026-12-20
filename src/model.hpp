@@ -14,8 +14,6 @@
 
 #include "mujoco_fwd.hpp"
 
-namespace legged {
-
 inline constexpr std::size_t kNq = 19;
 inline constexpr std::size_t kNv = 18;
 inline constexpr std::size_t kNu = 12;
@@ -137,5 +135,3 @@ State read_state(const mjData& d);
 ModelPtr load_planning_model(const std::filesystem::path& menagerie_dir);
 ModelPtr load_plant_model(const std::filesystem::path& menagerie_dir,
                           const PlantConfig& cfg);
-
-}  // namespace legged

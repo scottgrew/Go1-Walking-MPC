@@ -7,8 +7,6 @@
 
 #include "model.hpp"
 
-namespace legged {
-
 Tangent state_diff(const mjModel& m, const State& x, const State& xbar) {
   Tangent dx;
   // mj_differentiatePos(out, dt, from, to) gives to - from.
@@ -52,5 +50,3 @@ FeedbackMode feedback(const mjModel& m, const Plan* plan, double t,
   u_out = clamp_ctrl(m, now.u + now.K * state_diff(m, x, now.x));
   return FeedbackMode::kTrack;
 }
-
-}  // namespace legged

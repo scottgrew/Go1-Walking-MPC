@@ -26,21 +26,19 @@ namespace {
 constexpr double kTol = 1e-9;
 
 struct ConsistencyCase {
-  legged::ModelPtr model;
-  std::unique_ptr<legged::Solver> solver;
-  std::unique_ptr<legged::Lanes> lanes;
-  legged::State x0;
+  ModelPtr model;
+  std::unique_ptr<Solver> solver;
+  std::unique_ptr<Lanes> lanes;
+  State x0;
   double t0;
 };
 
 ConsistencyCase make_case() {
   ConsistencyCase out{};
-  out.model =
-      legged::load_planning_model(std::filesystem::path(LEGGED_MENAGERIE_DIR));
-  out.x0.head<legged::kNq>() =
-      legged::view<legged::kNq>(legged::home_qpos(*out.model).data());
-  out.solver = legged::solver_make(*out.model);
-  out.lanes = legged::lanes_make(1);
+  out.model = load_planning_model(std::filesystem::path(LEGGED_MENAGERIE_DIR));
+  out.x0.head<kNq>() = view<kNq>(home_qpos(*out.model).data());
+  out.solver = solver_make(*out.model);
+  out.lanes = lanes_make(1);
   out.solver->task.gait = 2;
   out.solver->task.gait_phase0 = 0.25;
   out.solver->task.gait_phase_rate = 1;
@@ -50,29 +48,27 @@ ConsistencyCase make_case() {
   return out;
 }
 
-double verify_rollout_cost(const ConsistencyCase& c,
-                           const legged::Trajectory& nom, double& worst) {
-  const legged::DataPtr owned = legged::data_make(*c.model);
+double verify_rollout_cost(const ConsistencyCase& c, const Trajectory& nom,
+                           double& worst) {
+  const DataPtr owned = data_make(*c.model);
   mjModel* m = c.model.get();
   mjData* d = owned.get();
   double cost = 0;
   worst = 0;
-  for (std::size_t k = 0; k <= legged::kKnots; ++k) {
-    const legged::TrajectoryKnot& knot = nom.knot.at(k);
+  for (std::size_t k = 0; k <= kKnots; ++k) {
+    const TrajectoryKnot& knot = nom.knot.at(k);
     mj_resetData(m, d);
-    legged::task_write(c.solver->task, *d);
+    task_write(c.solver->task, *d);
     mj_setState(m, d, knot.x.data(), mjSTATE_PHYSICS);
-    legged::view<legged::kNv>(d->qacc_warmstart) = knot.warm;
-    d->time = c.t0 + static_cast<double>(k) * legged::kPlanDt;
-    legged::view<legged::kNu>(d->ctrl) =
-        nom.knot.at(std::min(k, legged::kKnots - 1)).u;
+    view<kNv>(d->qacc_warmstart) = knot.warm;
+    d->time = c.t0 + static_cast<double>(k) * kPlanDt;
+    view<kNu>(d->ctrl) = nom.knot.at(std::min(k, kKnots - 1)).u;
     mj_forward(m, d);
-    worst = std::fmax(worst, (knot.r - legged::view<legged::kNr>(d->sensordata))
-                                 .cwiseAbs()
-                                 .maxCoeff());
-    cost += legged::cost_value(knot.r, c.solver->task.gait);
+    worst = std::fmax(
+        worst, (knot.r - view<kNr>(d->sensordata)).cwiseAbs().maxCoeff());
+    cost += cost_value(knot.r, c.solver->task.gait);
   }
-  return cost / static_cast<double>(legged::kKnots + 1);
+  return cost / static_cast<double>(kKnots + 1);
 }
 
 }  // namespace
@@ -81,12 +77,11 @@ TEST_CASE("rollout residuals and cost match the derivative convention",
           "[consistency]") {
   const ConsistencyCase c = make_case();
   REQUIRE(c.model != nullptr);
-  mjcb_sensor = legged::task_residuals;
+  mjcb_sensor = task_residuals;
   for (mjData* d : c.solver->data) {
-    legged::task_write(c.solver->task, *d);
+    task_write(c.solver->task, *d);
   }
-  const legged::SolveStats stats =
-      legged::solve(*c.solver, *c.lanes, c.x0, c.t0);
+  const SolveStats stats = solve(*c.solver, *c.lanes, c.x0, c.t0);
   REQUIRE_FALSE(stats.rollout_failed);
 
   double worst = 0;

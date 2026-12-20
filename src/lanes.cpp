@@ -8,8 +8,6 @@
 
 #include "model.hpp"
 
-namespace legged {
-
 Lanes::Lanes(int n) : gate_(n) {
   for (int lane = 1; lane < n; ++lane) {
     workers_.emplace_back([this, lane] {
@@ -47,5 +45,3 @@ std::unique_ptr<Lanes> lanes_make(int n) {
   }
   return std::make_unique<Lanes>(n);
 }
-
-}  // namespace legged

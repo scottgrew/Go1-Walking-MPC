@@ -15,21 +15,6 @@
 #include "model.hpp"
 #include "task.hpp"
 
-using legged::backward_pass;
-using legged::Derivatives;
-using legged::Gains;
-using legged::kKnots;
-using legged::KnotJacobian;
-using legged::kNr;
-using legged::kNu;
-using legged::kNv;
-using legged::kNx;
-using legged::kPlanDt;
-using legged::kTerms;
-using legged::Mat;
-using legged::Residual;
-using legged::Trajectory;
-
 namespace {
 
 constexpr int kStand = 0;
@@ -92,14 +77,14 @@ LinearRun run_linear(const LinearProblem& p, const Gains& gains,
   for (std::size_t k = 0; k <= kKnots; ++k) {
     z.tail(kNu).setZero();
     if (k < kKnots) {
-      const legged::Gain& gain = gains.at(k);
+      const Gain& gain = gains.at(k);
       z.tail(kNu) = gain.k + gain.K * z.head(kNx);
       out.du.col(static_cast<Eigen::Index>(k)) = z.tail(kNu);
     }
     const Eigen::VectorXd next = p.deriv.at(k) * z;
     Residual g;
-    legged::ResidualHessian H;
-    legged::cost_derivs(p.nominal.knot.at(k).r, kStand, g, H);
+    ResidualHessian H;
+    cost_derivs(p.nominal.knot.at(k).r, kStand, g, H);
     slope.at(k) = g + H * next.tail(kNr);
     z.head(kNx) = next.head(kNx);
   }
@@ -155,7 +140,7 @@ TEST_CASE("backward_pass keeps controls inside their limits", "[lq]") {
   auto gains = std::make_unique<Gains>();
   const auto range = symmetric_limits(kLimit);
   REQUIRE(backward_pass(p->deriv, p->nominal, kStand, range, 0.0, *gains).ok);
-  CHECK(std::ranges::all_of(*gains, [](const legged::Gain& gain) {
+  CHECK(std::ranges::all_of(*gains, [](const Gain& gain) {
     return gain.k.cwiseAbs().maxCoeff() <= kLimit;
   }));
   const int limited = limited_without_feedback(*gains, kLimit);

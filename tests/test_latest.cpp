@@ -9,14 +9,11 @@
 
 namespace {
 
-using legged::LatestValue;
-using legged::Plan;
-
 // Every element of a published plan carries its sequence number, so a slot
 // the producer overwrote while the consumer read it shows mixed values.
 bool uniform(const Plan& p) {
   const auto seq = static_cast<double>(p.seq);
-  return std::ranges::all_of(p.knot, [seq](const legged::PolicyKnot& k) {
+  return std::ranges::all_of(p.knot, [seq](const PolicyKnot& k) {
     return (k.x.array() == seq).all() && (k.u.array() == seq).all() &&
            (k.K.array() == seq).all();
   });
@@ -36,7 +33,7 @@ TEST_CASE("LatestValue never tears and seq never goes down", "[latest]") {
   std::thread reader([&] {
     std::uint64_t last = 0;
     while (!done.load(std::memory_order_acquire)) {
-      const Plan* p = legged::lv_acquire(buf);
+      const Plan* p = lv_acquire(buf);
       if (p == nullptr) {
         continue;
       }
@@ -47,15 +44,15 @@ TEST_CASE("LatestValue never tears and seq never goes down", "[latest]") {
     }
   });
   for (std::uint64_t i = 1; i <= kPublishes; ++i) {
-    Plan& w = legged::lv_write_slot(buf);
+    Plan& w = lv_write_slot(buf);
     const auto value = static_cast<double>(i);
     w.seq = i;
-    for (legged::PolicyKnot& k : w.knot) {
+    for (PolicyKnot& k : w.knot) {
       k.x.setConstant(value);
       k.u.setConstant(value);
       k.K.setConstant(value);
     }
-    legged::lv_publish(buf);
+    lv_publish(buf);
   }
   done.store(true, std::memory_order_release);
   reader.join();
@@ -66,10 +63,10 @@ TEST_CASE("LatestValue never tears and seq never goes down", "[latest]") {
 
 TEST_CASE("LatestValue is empty before the first publish", "[latest]") {
   static LatestValue<Plan> buf{};
-  REQUIRE(legged::lv_acquire(buf) == nullptr);
-  legged::lv_write_slot(buf).seq = 7;
-  legged::lv_publish(buf);
-  REQUIRE(legged::lv_acquire(buf)->seq == 7);
+  REQUIRE(lv_acquire(buf) == nullptr);
+  lv_write_slot(buf).seq = 7;
+  lv_publish(buf);
+  REQUIRE(lv_acquire(buf)->seq == 7);
   // Nothing new was published: the consumer keeps the value it holds.
-  REQUIRE(legged::lv_acquire(buf)->seq == 7);
+  REQUIRE(lv_acquire(buf)->seq == 7);
 }

@@ -9,8 +9,6 @@
 #include "model.hpp"
 #include "task.hpp"
 
-namespace legged {
-
 namespace {
 
 // Second-order model of the cost from one knot on, in (state, control).
@@ -111,5 +109,3 @@ BackwardResult backward_pass(const Derivatives& deriv,
   result.ok = true;
   return result;
 }
-
-}  // namespace legged

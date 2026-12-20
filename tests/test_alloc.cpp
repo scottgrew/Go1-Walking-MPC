@@ -16,17 +16,6 @@
 #include "plant.hpp"
 #include "task.hpp"
 
-using legged::home_qpos;
-using legged::kNq;
-using legged::kNu;
-using legged::lanes_make;
-using legged::load_planning_model;
-using legged::plant_make;
-using legged::plant_step;
-using legged::solve;
-using legged::solver_make;
-using legged::task_residuals;
-
 namespace {
 
 struct Counts {
@@ -137,13 +126,13 @@ TEST_CASE("solve allocates nothing after warmup", "[alloc]") {
   install_mj_hooks();
 
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
   auto solver = solver_make(*model);
   auto lanes = lanes_make(8);
   mjcb_sensor = task_residuals;
-  legged::State x0 = legged::State::Zero();
-  x0.head<kNq>() = legged::view<kNq>(home_qpos(*model).data());
+  State x0 = State::Zero();
+  x0.head<kNq>() = view<kNq>(home_qpos(*model).data());
   (void)solve(*solver, *lanes, x0, 0.0);
 
   reset_counts();
@@ -157,20 +146,20 @@ TEST_CASE("solve allocates nothing after warmup", "[alloc]") {
 TEST_CASE("plant_step allocates nothing after warmup", "[alloc][4p]") {
   install_mj_hooks();
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  constexpr legged::PlantConfig cfg{.payload_kg = 0.0,
-                                    .payload_offset = {0.0, 0.0, 0.0}};
+  constexpr PlantConfig cfg{.payload_kg = 0.0,
+                            .payload_offset = {0.0, 0.0, 0.0}};
   auto plant = plant_make(menagerie, cfg);
-  legged::LowCmd cmd{};
+  LowCmd cmd{};
   const auto home = home_qpos(*plant.model);
   for (std::size_t i = 0; i < kNu; ++i) {
-    cmd.motor.at(i).q = static_cast<float>(home[legged::kQposJoint0 + i]);
+    cmd.motor.at(i).q = static_cast<float>(home[kQposJoint0 + i]);
     cmd.motor.at(i).kp = 100.0F;
   }
-  legged::LowState out{};
+  LowState out{};
   plant_step(plant, cmd, out);
   reset_counts();
-  plant.push = legged::Push{
-      .t_start = 0.001, .duration = 0.5, .force_world = {1.0, 0.0, 0.0}};
+  plant.push =
+      Push{.t_start = 0.001, .duration = 0.5, .force_world = {1.0, 0.0, 0.0}};
   for (int k = 0; k < 1000; ++k) {
     if (k == 500) {
       cmd.motor.at(2).q = std::numeric_limits<float>::quiet_NaN();

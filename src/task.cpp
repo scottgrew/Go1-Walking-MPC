@@ -11,8 +11,6 @@
 
 #include "model.hpp"
 
-namespace legged {
-
 namespace {
 
 constexpr double kHeightQuadruped = 0.27;
@@ -181,5 +179,3 @@ void cost_derivs(const Residual& r, int gait, Residual& g, ResidualHessian& H) {
     }
   });
 }
-
-}  // namespace legged

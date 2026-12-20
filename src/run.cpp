@@ -25,8 +25,6 @@
 #include "record.hpp"
 #include "task.hpp"
 
-namespace legged {
-
 namespace {
 
 constexpr int kSwingTicks = 100;  // off the ground for 0.1 s
@@ -232,5 +230,3 @@ RunResult lockstep_run(const std::filesystem::path& menagerie,
   }
   return rig->result;
 }
-
-}  // namespace legged

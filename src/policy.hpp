@@ -7,8 +7,6 @@
 #include "model.hpp"
 #include "mujoco_fwd.hpp"
 
-namespace legged {
-
 // Affine feedback u + K (state - x).
 struct PolicyKnot {
   State x;
@@ -82,5 +80,3 @@ enum class FeedbackMode : std::uint8_t { kTrack, kHoldLast, kFallback };
 
 FeedbackMode feedback(const mjModel& m, const Plan* plan, double t,
                       const State& x, const Ctrl& fallback_q, Ctrl& u_out);
-
-}  // namespace legged

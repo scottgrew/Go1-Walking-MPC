@@ -18,8 +18,6 @@
 #include "policy.hpp"
 #include "task.hpp"
 
-namespace legged {
-
 namespace {
 
 double knot_time(double t0, std::size_t k) {
@@ -263,5 +261,3 @@ SolveStats solve(Solver& s, Lanes& lanes, const State& x0, double t0) {
   stats.rho = s.damping.rho;
   return stats;
 }
-
-}  // namespace legged

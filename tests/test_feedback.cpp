@@ -9,15 +9,6 @@
 #include "model.hpp"
 #include "policy.hpp"
 
-using legged::Ctrl;
-using legged::feedback;
-using legged::FeedbackMode;
-using legged::kKnots;
-using legged::kNu;
-using legged::kNv;
-using legged::load_planning_model;
-using legged::Plan;
-
 namespace {
 
 Plan make_feedback_plan(const mjModel& model) {
@@ -25,10 +16,9 @@ Plan make_feedback_plan(const mjModel& model) {
   plan.seq = 1;
   plan.t0 = 1.0;
   for (std::size_t k = 0; k <= kKnots; ++k) {
-    legged::PolicyKnot& knot = plan.knot.at(k);
+    PolicyKnot& knot = plan.knot.at(k);
     knot.x[3] = 1.0;
-    knot.x.segment<kNu>(legged::kQposJoint0) =
-        legged::view<legged::kNq>(model.qpos0).tail<kNu>();
+    knot.x.segment<kNu>(kQposJoint0) = view<kNq>(model.qpos0).tail<kNu>();
     if (k < kKnots) {
       knot.x[2] = 0.3 + 0.01 * static_cast<double>(k);
     }
@@ -44,7 +34,7 @@ Plan make_feedback_plan(const mjModel& model) {
 
 TEST_CASE("feedback uses fallback without a plan", "[feedback]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
   const Plan plan = make_feedback_plan(*model);
   const Ctrl home = Ctrl::Constant(0.5);
@@ -56,7 +46,7 @@ TEST_CASE("feedback uses fallback without a plan", "[feedback]") {
 
 TEST_CASE("feedback tracks nominal at a knot", "[feedback]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
   const Plan plan = make_feedback_plan(*model);
   Ctrl u;
@@ -69,7 +59,7 @@ TEST_CASE("feedback tracks nominal at a knot", "[feedback]") {
 // a joint velocity and a base rotation alike: dx is x - xbar.
 TEST_CASE("feedback adds K (x - xbar)", "[feedback]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
   constexpr double kGain = 2.0;
   constexpr double kOffset = 1e-4;
@@ -80,14 +70,14 @@ TEST_CASE("feedback adds K (x - xbar)", "[feedback]") {
   for (const int dof : {2, kYaw, kJoint, kVel + kJoint}) {
     Plan plan = make_feedback_plan(*model);
     plan.knot[0].K(0, dof) = kGain;
-    legged::State x = plan.knot[0].x;
+    State x = plan.knot[0].x;
     Ctrl on_plan;
     feedback(*model, &plan, plan.t0, x, home, on_plan);
     if (dof < kVel) {
-      const legged::Accel dq = kOffset * legged::Accel::Unit(dof);
+      const Accel dq = kOffset * Accel::Unit(dof);
       mj_integratePos(model.get(), x.data(), dq.data(), 1.0);
     } else {
-      x[static_cast<int>(legged::kNq) + dof - kVel] += kOffset;
+      x[static_cast<int>(kNq) + dof - kVel] += kOffset;
     }
     Ctrl off_plan;
     feedback(*model, &plan, plan.t0, x, home, off_plan);
@@ -100,13 +90,12 @@ TEST_CASE("feedback adds K (x - xbar)", "[feedback]") {
 // Between knots the reference state, control and gain are linear in time.
 TEST_CASE("policy_at interpolates between knots", "[feedback]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
   Plan plan = make_feedback_plan(*model);
   plan.knot[1].u[1] = 1.3;
   plan.knot[1].K(0, 0) = 4.0;
-  const auto [x, u, K] =
-      legged::policy_at(*model, plan, plan.t0 + 0.25 * legged::kPlanDt);
+  const auto [x, u, K] = policy_at(*model, plan, plan.t0 + 0.25 * kPlanDt);
   CHECK(x[2] == Catch::Approx(0.3 + 0.25 * 0.01));
   CHECK(u[1] == Catch::Approx(0.91 + 0.25 * (1.3 - 0.91)));
   CHECK(K(0, 0) == Catch::Approx(1.0));

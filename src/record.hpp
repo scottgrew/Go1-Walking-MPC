@@ -10,8 +10,6 @@
 #include "plant.hpp"
 #include "policy.hpp"
 
-namespace legged {
-
 inline constexpr std::uint32_t kRecordEvery = 10;  // plant ticks, 10 ms
 
 // One recorded instant, doubles only. Feet are FR, FL, RR, RL. Plan fields
@@ -41,5 +39,3 @@ void record_plan(Recording& rec, std::uint32_t tick, const Plan* plan);
 // A NumPy .npy file: one structured array with Frame's field names. Throws
 // std::runtime_error when the file cannot be written.
 void record_write(const Recording& rec, const std::filesystem::path& path);
-
-}  // namespace legged

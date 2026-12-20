@@ -10,8 +10,6 @@
 #include "record.hpp"
 #include "task.hpp"
 
-namespace legged {
-
 // In lockstep, control and plant run every tick and a solve every solve_every
 // ticks. The plan is readable plan_delay ticks after that solve, at the start
 // of a later tick. A solve is after the step, so delay 0 is the next tick.
@@ -54,5 +52,3 @@ RunResult lockstep_run(const std::filesystem::path& menagerie,
 // newest state. solve_every and plan_delay are not read.
 RunResult realtime_run(const std::filesystem::path& menagerie,
                        const RunConfig& cfg);
-
-}  // namespace legged

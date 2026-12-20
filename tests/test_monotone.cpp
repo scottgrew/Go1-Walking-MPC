@@ -8,18 +8,9 @@
 #include "model.hpp"
 #include "task.hpp"
 
-using legged::home_qpos;
-using legged::kNq;
-using legged::lanes_make;
-using legged::load_planning_model;
-using legged::solve;
-using legged::solver_make;
-using legged::SolveStats;
-using legged::task_residuals;
-
 TEST_CASE("solve cost monotone", "[monotone]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
   auto solver = solver_make(*model);
   auto lanes = lanes_make(8);
@@ -29,8 +20,8 @@ TEST_CASE("solve cost monotone", "[monotone]") {
   solver->task.gait_phase_rate = 1;
   solver->task.height_goal = 0.27;
   solver->task.goal = {1, 0, 0.3};
-  legged::State x0 = legged::State::Zero();
-  x0.head<kNq>() = legged::view<kNq>(home_qpos(*model).data());
+  State x0 = State::Zero();
+  x0.head<kNq>() = view<kNq>(home_qpos(*model).data());
 
   double prev = 1e100;
   for (int i = 0; i < 20; ++i) {

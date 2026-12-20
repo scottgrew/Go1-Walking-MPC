@@ -8,8 +8,6 @@
 #include <thread>
 #include <vector>
 
-namespace legged {
-
 // Worker threads that share out numbered tasks. The caller is lane 0.
 class Lanes {
  public:
@@ -37,5 +35,3 @@ class Lanes {
 
 // Throws std::invalid_argument unless 1 <= n <= kLanes.
 std::unique_ptr<Lanes> lanes_make(int n);
-
-}  // namespace legged

@@ -8,8 +8,6 @@
 #include "model.hpp"
 #include "mujoco_fwd.hpp"
 
-namespace legged {
-
 enum class Norm : std::uint8_t { kQuadratic, kL2, kSmoothAbs };
 
 struct Term {
@@ -78,5 +76,3 @@ void task_write(const TaskParams& p, mjData const& d);
 std::array<Term, kTerms.size()> gait_terms(int gait);
 double cost_value(const Residual& r, int gait);
 void cost_derivs(const Residual& r, int gait, Residual& g, ResidualHessian& H);
-
-}  // namespace legged

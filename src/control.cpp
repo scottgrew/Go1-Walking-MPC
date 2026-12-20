@@ -11,8 +11,6 @@
 #include "mujoco_fwd.hpp"
 #include "policy.hpp"
 
-namespace legged {
-
 namespace {
 
 constexpr float kServoKp = 100.F;
@@ -51,5 +49,3 @@ void control_tick(Control& control, const Plan* plan, const LowState& sensed,
   cmd.tick = sensed.tick;
   ++control.commands;
 }
-
-}  // namespace legged

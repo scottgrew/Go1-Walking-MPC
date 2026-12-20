@@ -16,8 +16,6 @@
 
 #include "task.hpp"
 
-namespace legged {
-
 static_assert(std::accumulate(kTerms.begin(), kTerms.end(), std::size_t{0},
                               [](std::size_t n, const Term& term) {
                                 return n + term.dim;
@@ -221,5 +219,3 @@ ModelPtr load_plant_model(const std::filesystem::path& menagerie_dir,
   }
   return m;
 }
-
-}  // namespace legged

@@ -13,8 +13,6 @@
 #include "model.hpp"
 #include "msg.hpp"
 
-namespace legged {
-
 namespace {
 
 void apply_push(const Push& push, mjData& d) {
@@ -88,5 +86,3 @@ Truth plant_truth(const Plant& plant) {
                          [](double force) { return force > 0.0; });
   return out;
 }
-
-}  // namespace legged

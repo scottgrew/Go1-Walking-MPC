@@ -21,7 +21,7 @@
 namespace {
 
 struct Options {
-  legged::RunConfig run;
+  RunConfig run;
   bool realtime = false;
   std::string_view task = "stand";
   std::array<double, 3> goal{};
@@ -98,12 +98,12 @@ std::string_view check(const Options& o) {
 
 void run(Options o) {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  legged::Recording recording;
+  Recording recording;
   o.run.record = o.record.empty() ? nullptr : &recording;
-  o.run.task = o.task == "stand" ? legged::TaskParams{} : legged::kTrotInPlace;
+  o.run.task = o.task == "stand" ? TaskParams{} : kTrotInPlace;
   o.run.task.goal = o.goal;
-  const auto r = o.realtime ? legged::realtime_run(menagerie, o.run)
-                            : legged::lockstep_run(menagerie, o.run);
+  const auto r = o.realtime ? realtime_run(menagerie, o.run)
+                            : lockstep_run(menagerie, o.run);
   if (!o.realtime) {
     std::cout << "hash " << r.hash << ' ';
   }
@@ -116,7 +116,7 @@ void run(Options o) {
   }
   std::cout << '\n';
   if (!o.record.empty()) {
-    legged::record_write(recording, o.record);
+    record_write(recording, o.record);
   }
 }
 

@@ -15,28 +15,6 @@
 #include "model.hpp"
 #include "task.hpp"
 
-using legged::derivatives;
-using legged::Derivatives;
-using legged::home_ctrl;
-using legged::home_qpos;
-using legged::kFdEps;
-using legged::kKnots;
-using legged::kLanes;
-using legged::kNq;
-using legged::kNr;
-using legged::kNu;
-using legged::kNv;
-using legged::kNx;
-using legged::lanes_make;
-using legged::load_planning_model;
-using legged::Mat;
-using legged::mj_count;
-using legged::task_residuals;
-using legged::task_write;
-using legged::TaskParams;
-using legged::Trajectory;
-using legged::view;
-
 namespace {
 
 double rel_err(double a, double b) {
@@ -54,21 +32,20 @@ void setup_model(mjModel* model, mjData* d) {
                        static_cast<unsigned>(mjDSBL_CONTACT) |
                        static_cast<unsigned>(mjDSBL_LIMIT) |
                        static_cast<unsigned>(mjDSBL_FRICTIONLOSS));
-  legged::mj_array(d->qpos, model->nq)[2] = 1.0;
+  mj_array(d->qpos, model->nq)[2] = 1.0;
   const int home = mj_name2id(model, mjOBJ_KEY, "home");
   if (home >= 0) {
     const auto home_q = home_qpos(*model);
-    copy_span(home_q.subspan(7),
-              legged::mj_array(d->qpos, model->nq).subspan(7));
-    copy_span(home_ctrl(*model), legged::mj_array(d->ctrl, model->nu));
+    copy_span(home_q.subspan(7), mj_array(d->qpos, model->nq).subspan(7));
+    copy_span(home_ctrl(*model), mj_array(d->ctrl, model->nu));
   } else {
     mju_zero(d->ctrl, model->nu);
   }
 }
 
 void fill_traj(const mjData* d, Trajectory& traj) {
-  for (legged::TrajectoryKnot& knot : traj.knot) {
-    knot.x = legged::read_state(*d);
+  for (TrajectoryKnot& knot : traj.knot) {
+    knot.x = read_state(*d);
     knot.u = view<kNu>(d->ctrl);
   }
 }
@@ -136,11 +113,11 @@ void fd_check_state(mjModel* model, mjData* d, const TaskParams& tp,
 
   for (std::size_t i = 0; i < kNv; ++i) {
     restore_nominal();
-    legged::mj_array(d->qvel, model->nv)[i] += eps.v;
+    mj_array(d->qvel, model->nv)[i] += eps.v;
     mj_step(model, d);
     mju_copy(sensor_p.data(), d->sensordata, ns_int);
     mj_setState(model, d, fullstate.data(), restore_spec);
-    legged::mj_array(d->qvel, model->nv)[i] -= eps.v;
+    mj_array(d->qvel, model->nv)[i] -= eps.v;
     mj_step(model, d);
     mju_copy(sensor_m.data(), d->sensordata, ns_int);
     check_column(kNv + i);
@@ -151,8 +128,8 @@ void fd_check_state(mjModel* model, mjData* d, const TaskParams& tp,
 
 TEST_CASE("mjd_transitionFD vs centred differences", "[derivs]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr owned_model = load_planning_model(menagerie);
-  const legged::DataPtr owned_data = legged::data_make(*owned_model);
+  const ModelPtr owned_model = load_planning_model(menagerie);
+  const DataPtr owned_data = data_make(*owned_model);
   mjModel* model = owned_model.get();
   mjData* d = owned_data.get();
   mjcb_sensor = task_residuals;
@@ -220,13 +197,13 @@ double case_gap(const Derivatives& got, KnotCase c, const Derivatives& full) {
 TEST_CASE("derivatives with skip interpolate between differenced knots",
           "[derivs]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const legged::ModelPtr model = load_planning_model(menagerie);
+  const ModelPtr model = load_planning_model(menagerie);
   REQUIRE(model != nullptr);
-  auto solver = legged::solver_make(*model);
+  auto solver = solver_make(*model);
   auto lanes = lanes_make(1);
-  legged::State x0 = legged::State::Zero();
+  State x0 = State::Zero();
   x0.head<kNq>() = view<kNq>(home_qpos(*model).data());
-  legged::solve(*solver, *lanes, x0, 0.0);
+  solve(*solver, *lanes, x0, 0.0);
 
   auto full = std::make_unique<Derivatives>();
   auto skipped = std::make_unique<Derivatives>();

@@ -6,8 +6,6 @@
 
 #include "model.hpp"
 
-namespace legged {
-
 struct MotorCmd {
   float q;
   float dq;
@@ -59,5 +57,3 @@ inline TimedState sensed_state(const LowState& low) {
 
 static_assert(std::is_trivially_copyable_v<LowCmd> &&
               std::is_trivially_copyable_v<LowState>);
-
-}  // namespace legged

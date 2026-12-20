@@ -21,8 +21,6 @@
 
 #include <mujoco/mujoco.h>
 
-namespace legged {
-
 namespace {
 
 constexpr std::size_t kFrameDoubles =
@@ -109,5 +107,3 @@ void record_write(const Recording& rec, const std::filesystem::path& path) {
     throw std::runtime_error("cannot write recording: " + path.string());
   }
 }
-
-}  // namespace legged

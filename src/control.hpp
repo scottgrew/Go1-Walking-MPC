@@ -8,8 +8,6 @@
 #include "mujoco_fwd.hpp"
 #include "policy.hpp"
 
-namespace legged {
-
 // Onboard loop: a servo command every kFeedbackEvery ticks, from the newest
 // plan and the sensed state. The planning model is not owned.
 struct Control {
@@ -30,5 +28,3 @@ void control_tick(Control& control, const Plan* plan, const LowState& sensed,
 // Position servo: kp 100, kd 0, tau 0. The planning model's actuators use the
 // same kp.
 LowCmd servo(const Ctrl& q, std::uint32_t tick);
-
-}  // namespace legged

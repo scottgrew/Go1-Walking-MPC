@@ -9,8 +9,8 @@
 
 namespace {
 
-legged::RunConfig stand_cfg(int lanes) {
-  legged::RunConfig cfg;
+RunConfig stand_cfg(int lanes) {
+  RunConfig cfg;
   cfg.steps = 2000;
   cfg.solve_every = 25;
   cfg.plan_delay = 0;
@@ -23,14 +23,14 @@ legged::RunConfig stand_cfg(int lanes) {
   return cfg;
 }
 
-void check_same(const legged::RunResult& a, const legged::RunResult& b) {
+void check_same(const RunResult& a, const RunResult& b) {
   CHECK(a.hash == b.hash);
   CHECK(a.final_height == b.final_height);
   CHECK(a.min_height == b.min_height);
   CHECK(a.max_height == b.max_height);
 }
 
-void check_stood(const legged::RunResult& result) {
+void check_stood(const RunResult& result) {
   CHECK(result.solves == 80);
   CHECK(result.rollout_failures == 0);
   CHECK(result.min_height > 0.24);
@@ -41,9 +41,9 @@ void check_stood(const legged::RunResult& result) {
 
 TEST_CASE("lockstep stand is deterministic across lanes", "[lockstep]") {
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
-  const auto first = legged::lockstep_run(menagerie, stand_cfg(1));
-  const auto second = legged::lockstep_run(menagerie, stand_cfg(1));
-  const auto parallel = legged::lockstep_run(menagerie, stand_cfg(8));
+  const auto first = lockstep_run(menagerie, stand_cfg(1));
+  const auto second = lockstep_run(menagerie, stand_cfg(1));
+  const auto parallel = lockstep_run(menagerie, stand_cfg(8));
   check_same(first, second);
   check_same(first, parallel);
   check_stood(first);
@@ -59,12 +59,12 @@ TEST_CASE("lockstep stand holds its height for 10 s", "[stand]") {
   constexpr double kBand = 0.01;
   const std::filesystem::path menagerie(LEGGED_MENAGERIE_DIR);
   for (const int skip : {1, 5}) {
-    legged::RunConfig cfg = stand_cfg(8);
+    RunConfig cfg = stand_cfg(8);
     cfg.steps = 10000;
     cfg.solve_every = 15;
     cfg.deriv_skip = skip;
     cfg.band_from = 1000;
-    const auto result = legged::lockstep_run(menagerie, cfg);
+    const auto result = lockstep_run(menagerie, cfg);
     INFO("deriv_skip " << skip);
     CHECK(result.rollout_failures == 0);
     CHECK(result.min_height > kTarget - kBand);
@@ -79,13 +79,13 @@ TEST_CASE("lockstep trots in place for 20 s", "[trot]") {
   constexpr double kMjpcMin = 0.2888;
   constexpr double kMjpcMax = 0.2958;
   constexpr double kTol = 0.002;
-  legged::RunConfig cfg = stand_cfg(8);
+  RunConfig cfg = stand_cfg(8);
   cfg.steps = 20000;
   cfg.solve_every = 10;
   cfg.band_from = 2000;
-  cfg.task = legged::kTrotInPlace;
+  cfg.task = kTrotInPlace;
   const auto result =
-      legged::lockstep_run(std::filesystem::path(LEGGED_MENAGERIE_DIR), cfg);
+      lockstep_run(std::filesystem::path(LEGGED_MENAGERIE_DIR), cfg);
   CHECK(result.rollout_failures == 0);
   CHECK(result.min_height > kMjpcMin - kTol);
   CHECK(result.max_height < kMjpcMax + kTol);
@@ -99,14 +99,14 @@ TEST_CASE("lockstep trots in place for 20 s", "[trot]") {
 // from the same pose.
 TEST_CASE("lockstep walks 2 m to a target", "[trot]") {
   constexpr double kWalk = 2.0;
-  legged::RunConfig cfg = stand_cfg(8);
+  RunConfig cfg = stand_cfg(8);
   cfg.steps = 8000;
   cfg.solve_every = 10;
   cfg.band_from = 2000;
-  cfg.task = legged::kTrotInPlace;
+  cfg.task = kTrotInPlace;
   cfg.task.goal = {kWalk, 0.0, 0.0};
   const auto result =
-      legged::lockstep_run(std::filesystem::path(LEGGED_MENAGERIE_DIR), cfg);
+      lockstep_run(std::filesystem::path(LEGGED_MENAGERIE_DIR), cfg);
   CHECK(result.rollout_failures == 0);
   CHECK(result.min_height > 0.28);
   CHECK(result.max_height < 0.30);

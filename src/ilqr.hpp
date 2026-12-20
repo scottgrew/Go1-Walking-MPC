@@ -10,8 +10,6 @@
 #include "mujoco_fwd.hpp"
 #include "task.hpp"
 
-namespace legged {
-
 struct TrajectoryKnot {
   State x;
   Accel warm;  // the acceleration its contact solve started from
@@ -106,5 +104,3 @@ BackwardResult backward_pass(const Derivatives& deriv,
 // best, differentiate it, compute new gains, then search kAlpha steps along
 // them.
 SolveStats solve(Solver& s, Lanes& lanes, const State& x0, double t0);
-
-}  // namespace legged
